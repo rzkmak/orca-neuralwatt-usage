@@ -1,5 +1,5 @@
 import { formatMoney, formatNumber, formatRelative, formatUntil } from './format.ts'
-import type { KeySource, PluginSettings, Snapshot, StatusBarPaint, Tone, UsageWindow } from './protocol.ts'
+import type { KeySource, PluginSettings, RefreshButtonPaint, Snapshot, StatusBarPaint, Tone, UsageWindow } from './protocol.ts'
 
 export function unconfiguredPaint(): StatusBarPaint {
   return {
@@ -14,6 +14,12 @@ export function initialPaint(hasApiKey: boolean): StatusBarPaint {
   return hasApiKey
     ? { text: 'NeuralWatt Balance …', tone: 'neutral', tooltip: 'Fetching NeuralWatt usage…' }
     : unconfiguredPaint()
+}
+
+export function refreshButtonPaint(refreshing: boolean): RefreshButtonPaint {
+  return refreshing
+    ? { tone: 'accent', tooltip: 'Refreshing NeuralWatt usage…' }
+    : { tone: 'neutral', tooltip: 'Refresh NeuralWatt usage' }
 }
 
 /**

@@ -4,7 +4,7 @@
   "execution": "trusted-worker",
   "id": "neuralwatt-usage",
   "name": "NeuralWatt Usage",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "NeuralWatt quota, spend and credit balance in Orca's status bar.",
   "author": { "name": "rzkmak" },
   "license": "MIT",
@@ -23,6 +23,12 @@
         "text": "NeuralWatt Balance …",
         "icon": "zap",
         "tooltip": "NeuralWatt usage",
+        "command": "neuralwatt.refresh"
+      },
+      {
+        "id": "neuralwatt-refresh",
+        "icon": "refresh",
+        "tooltip": "Refresh NeuralWatt usage",
         "command": "neuralwatt.refresh"
       }
     ],

@@ -1,13 +1,14 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { fetchQuota } from './neuralwatt.ts'
 import { resolveApiKey } from './opencodeauth.ts'
-import { initialPaint, paintFor, unconfiguredPaint } from './display.ts'
+import { initialPaint, paintFor, refreshButtonPaint, unconfiguredPaint } from './display.ts'
 import { backoffMs, intervalMs, nextDelayMs } from './schedule.ts'
 import { normalizeRawSettings } from './settings.ts'
 import { isSnapshot } from './protocol.ts'
 import type { KeySource, PluginSettings, Snapshot, StatusBarPaint } from './protocol.ts'
 
 const STATUS_BAR_ID = 'neuralwatt'
+const REFRESH_STATUS_BAR_ID = 'neuralwatt-refresh'
 const SNAPSHOT_KEY = 'snapshot'
 const SECRET_API_KEY = 'apiKey'
 const SECRET_OPENCODE_PASSWORD = 'openCodePassword'
@@ -24,6 +25,7 @@ const DEFAULT_SETTINGS: PluginSettings = {
 let disposed = false
 let inFlight = false
 let pendingRefresh = false
+let refreshBusy = false
 let consecutiveFailures = 0
 let selfWriteDepth = 0
 let settings: PluginSettings = DEFAULT_SETTINGS
@@ -41,6 +43,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   disposed = false
   inFlight = false
   pendingRefresh = false
+  refreshBusy = false
   consecutiveFailures = 0
   settings = await readSettings(orca)
   resolvedKey = await resolveKey(orca)
@@ -93,10 +96,20 @@ function schedule(orca: OrcaWorkerApi, delayMs: number): void {
 async function refresh(orca: OrcaWorkerApi, manual: boolean): Promise<void> {
   if (disposed) return
   if (inFlight) {
-    if (manual) pendingRefresh = true
+    if (manual) {
+      pendingRefresh = true
+      if (!refreshBusy) {
+        refreshBusy = true
+        void paintRefresh(orca, true)
+      }
+    }
     return
   }
   inFlight = true
+  if (manual && !refreshBusy) {
+    refreshBusy = true
+    await paintRefresh(orca, true)
+  }
   try {
     settings = await readSettings(orca)
     resolvedKey = await resolveKey(orca)
@@ -127,6 +140,9 @@ async function refresh(orca: OrcaWorkerApi, manual: boolean): Promise<void> {
     if (pendingRefresh && !disposed) {
       pendingRefresh = false
       schedule(orca, 0)
+    } else if (refreshBusy) {
+      refreshBusy = false
+      if (!disposed) await paintRefresh(orca, false)
     }
   }
 }
@@ -287,6 +303,19 @@ async function paint(orca: OrcaWorkerApi, next: StatusBarPaint): Promise<void> {
     await orca.host.call('statusBar.update', {
       id: STATUS_BAR_ID,
       text: next.text,
+      tone: next.tone,
+      tooltip: next.tooltip
+    })
+  } catch (error) {
+    orca.log(`neuralwatt-usage: status bar update failed: ${errorMessage(error)}`)
+  }
+}
+
+async function paintRefresh(orca: OrcaWorkerApi, refreshing: boolean): Promise<void> {
+  const next = refreshButtonPaint(refreshing)
+  try {
+    await orca.host.call('statusBar.update', {
+      id: REFRESH_STATUS_BAR_ID,
       tone: next.tone,
       tooltip: next.tooltip
     })

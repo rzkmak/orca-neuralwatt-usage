@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fetchQuota, normalizeQuotaPayload } from '../src/neuralwatt.ts'
-import { initialPaint, paintFor, unconfiguredPaint } from '../src/display.ts'
+import { initialPaint, paintFor, refreshButtonPaint, unconfiguredPaint } from '../src/display.ts'
 import type { PluginSettings, Snapshot } from '../src/protocol.ts'
 
 const FULL_PAYLOAD = {
@@ -251,4 +251,14 @@ test('paint: a blank error message falls back to "Request failed"', async () => 
 test('normalize spot-check used by the fixtures above', () => {
   const result = normalizeQuotaPayload(FULL_PAYLOAD)
   assert.deepEqual(Object.keys(result.windows).sort(), ['Pro', 'monthly'])
+})
+
+test('refreshButtonPaint: highlights while refreshing and resets when idle', () => {
+  const idle = refreshButtonPaint(false)
+  assert.equal(idle.tone, 'neutral')
+  assert.equal(idle.tooltip, 'Refresh NeuralWatt usage')
+
+  const busy = refreshButtonPaint(true)
+  assert.equal(busy.tone, 'accent')
+  assert.equal(busy.tooltip, 'Refreshing NeuralWatt usage…')
 })

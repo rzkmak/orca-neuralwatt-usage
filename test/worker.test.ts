@@ -792,3 +792,125 @@ test('worker: deactivate stops the loop and disposes registrations', async (t) =
     stub.restore()
   }
 })
+
+test('worker: manual refresh highlights the refresh icon while in flight and resets it when done', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { orca, state } = makeHost({ apiKey: 'nw_key' })
+  const stub = stubFetch(quotaRoute(() => 200))
+  try {
+    await activate(orca)
+    await drain()
+    t.mock.timers.tick(0)
+    await drain()
+
+    // Automatic initial poll does not touch the refresh icon.
+    assert.deepEqual(
+      state.updates.filter((u) => u.id === 'neuralwatt-refresh'),
+      []
+    )
+
+    const command = state.commands.get('neuralwatt.refresh')
+    assert.ok(command)
+    command() // manual refresh
+    command() // queued trailing pass while in flight
+    await drain()
+
+    // Still busy until the trailing pass runs and completes.
+    const midUpdates = state.updates.filter((u) => u.id === 'neuralwatt-refresh')
+    assert.deepEqual(midUpdates, [{ id: 'neuralwatt-refresh', tone: 'accent', tooltip: 'Refreshing NeuralWatt usage…' }])
+
+    t.mock.timers.tick(0)
+    await drain()
+
+    const refreshUpdates = state.updates.filter((u) => u.id === 'neuralwatt-refresh')
+    assert.deepEqual(refreshUpdates, [
+      { id: 'neuralwatt-refresh', tone: 'accent', tooltip: 'Refreshing NeuralWatt usage…' },
+      { id: 'neuralwatt-refresh', tone: 'neutral', tooltip: 'Refresh NeuralWatt usage' }
+    ])
+  } finally {
+    await deactivate()
+    stub.restore()
+  }
+})
+
+test('worker: clicking refresh during a background poll highlights the icon until the trailing pass finishes', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { orca, state } = makeHost({ apiKey: 'nw_key' })
+  let releaseFirstFetch: (() => void) | null = null
+  const originalFetch = globalThis.fetch
+  let callCount = 0
+  globalThis.fetch = (async () => {
+    callCount += 1
+    if (callCount === 1) {
+      await new Promise<void>((resolve) => {
+        releaseFirstFetch = resolve
+      })
+    }
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      json: async () => FULL_PAYLOAD
+    }
+  }) as unknown as typeof fetch
+
+  try {
+    await activate(orca)
+    await drain()
+    // Start the initial background poll, which pauses on releaseFirstFetch.
+    t.mock.timers.tick(0)
+    await drain()
+    assert.equal(callCount, 1)
+
+    const command = state.commands.get('neuralwatt.refresh')
+    assert.ok(command)
+    command() // clicked while background poll is in flight
+    await drain()
+
+    assert.deepEqual(
+      state.updates.filter((u) => u.id === 'neuralwatt-refresh'),
+      [{ id: 'neuralwatt-refresh', tone: 'accent', tooltip: 'Refreshing NeuralWatt usage…' }]
+    )
+
+    releaseFirstFetch!()
+    await drain()
+    t.mock.timers.tick(0)
+    await drain()
+
+    assert.equal(callCount, 2)
+    assert.deepEqual(
+      state.updates.filter((u) => u.id === 'neuralwatt-refresh'),
+      [
+        { id: 'neuralwatt-refresh', tone: 'accent', tooltip: 'Refreshing NeuralWatt usage…' },
+        { id: 'neuralwatt-refresh', tone: 'neutral', tooltip: 'Refresh NeuralWatt usage' }
+      ]
+    )
+  } finally {
+    globalThis.fetch = originalFetch
+    await deactivate()
+  }
+})
+
+test('worker: refresh icon status bar failures are logged and never block refresh', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { orca, state } = makeHost({ apiKey: 'nw_key' })
+  state.statusFail = true
+  const stub = stubFetch(quotaRoute(() => 200))
+  try {
+    await activate(orca)
+    await drain()
+    t.mock.timers.tick(0)
+    await drain()
+
+    const command = state.commands.get('neuralwatt.refresh')
+    assert.ok(command)
+    command()
+    await drain()
+
+    assert.equal(stub.quotaCalls(), 2)
+    assert.ok(state.logs.filter((line) => line.includes('status bar update failed')).length >= 4)
+  } finally {
+    await deactivate()
+    stub.restore()
+  }
+})

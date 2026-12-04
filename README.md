@@ -3,7 +3,7 @@
 An [Orca plugin](https://github.com/stablyai/orca/blob/main/docs/reference/plugin-authoring.md) that shows your NeuralWatt quota, spend and credit balance as an item in **Orca's status bar** (bottom of the window) and refreshes itself in the background. Design details in [DESIGN.md](./DESIGN.md).
 
 ```
-⚡ NeuralWatt Balance 62% · $18.20   ← green until 75%, amber to 90%, red above or in overage
+⚡ NeuralWatt Balance 62% · $18.20  ↻   ← green until 75%, amber to 90%, red above or in overage; click ↻ to refresh
 ```
 
 ## Install (development)
@@ -51,7 +51,7 @@ The key is sent only to `https://api.neuralwatt.com/v1/quota` as a Bearer token 
 | Request failed, no cache | `NeuralWatt Balance · offline` | warning |
 | Request failed, cache exists | last good text | unchanged (error noted in tooltip) |
 
-Hover for per-window details (kWh plan, spend window, credits, reset times). **Click** the item to refresh immediately.
+Hover for per-window details (kWh plan, spend window, credits, reset times). **Click** the refresh icon on the right (or the balance item itself) to refresh immediately.
 
 ## Commands
 

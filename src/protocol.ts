@@ -69,6 +69,12 @@ export type StatusBarPaint = {
   tooltip: string
 }
 
+/** What the worker paints into the refresh icon status bar item. */
+export type RefreshButtonPaint = {
+  tone: Tone
+  tooltip: string
+}
+
 /** Type guard for snapshots read back from `storage` (they went through JSON). */
 export function isSnapshot(value: unknown): value is Snapshot {
   if (typeof value !== 'object' || value === null) return false
